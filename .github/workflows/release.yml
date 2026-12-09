@@ -42,6 +42,12 @@ on:
 permissions:
   contents: read
 
+# A new commit in a pull request cancels that pull request's older run; a run on
+# main or a tag gets a group of its own and is never cancelled (estate-gates C30).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Binaries first: this is the artifact most people who touch mockryx want, and
   # a failure here should stop the release rather than land after the image is
