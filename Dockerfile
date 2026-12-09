@@ -24,9 +24,9 @@
 # fifteen times slower).
 #
 # Measured 2026-08-03 on an Ubuntu node whose docker had no buildx.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
 ENV GOTOOLCHAIN=auto
 WORKDIR /src
 # Dependencies first, so a code-only change does not re-download the module

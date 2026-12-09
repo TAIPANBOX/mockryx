@@ -168,7 +168,8 @@ echo "=== faults each gate must catch ==="
 # promoting it to direct is a real dependency decision this gate must catch.
 run_case "deps-tight: an undeclared direct dependency" fail \
 	'./scripts/deps-tight.sh' \
-	"$(py 'edit("go.mod", "require github.com/gowebpki/jcs v1.0.1 // indirect", "require github.com/gowebpki/jcs v1.0.1")')" \
+	"$(py 'V = [l.split()[2] for l in open("go.mod") if l.startswith("require github.com/gowebpki/jcs ") and l.rstrip().endswith("// indirect")][0]
+edit("go.mod", "require github.com/gowebpki/jcs " + V + " // indirect", "require github.com/gowebpki/jcs " + V)')" \
 	"undeclared direct dependency"
 
 # The reverse, which is the half a one-directional check would miss: the
@@ -322,7 +323,8 @@ echo "=== and what they must NOT catch ==="
 
 run_case "deps-tight: an indirect dependency added" pass \
 	'./scripts/deps-tight.sh' \
-	"$(py 'edit("go.mod", "require github.com/gowebpki/jcs v1.0.1 // indirect", "require github.com/gowebpki/jcs v1.0.1 // indirect\n\nrequire golang.org/x/sys v0.20.0 // indirect")')"
+	"$(py 'V = [l.split()[2] for l in open("go.mod") if l.startswith("require github.com/gowebpki/jcs ") and l.rstrip().endswith("// indirect")][0]
+edit("go.mod", "require github.com/gowebpki/jcs " + V + " // indirect", "require github.com/gowebpki/jcs " + V + " // indirect\n\nrequire golang.org/x/sys v0.20.0 // indirect")')"
 
 run_case "readme-numbers: a badge-shaped number elsewhere in the README" pass \
 	'./scripts/readme-numbers.sh' \
