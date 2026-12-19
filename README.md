@@ -856,7 +856,7 @@ not a different program.
 
 Requires Go 1.27+. Mockryx depends on
 [`github.com/TAIPANBOX/agent-stack-go`](https://github.com/TAIPANBOX/agent-stack-go)
-at its tagged `v2.0.3` release (`github.com/TAIPANBOX/agent-stack-go/v2`),
+at its tagged `v2.1.0` release (`github.com/TAIPANBOX/agent-stack-go/v2`),
 resolved from the module proxy like any other Go dependency: no local
 `replace`, no sibling checkout needed.
 
