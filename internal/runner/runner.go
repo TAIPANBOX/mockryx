@@ -127,6 +127,56 @@ type Result struct {
 	Metrics         Metrics   `json:"metrics"`
 }
 
+// Pacing on the gateway's own 429 rate_limited. @decided 2026-12-19: the
+// gateway's per-key rate stays at its default for every key, and the drill
+// paces itself. A 429 whose error type is rate_limited is the gateway
+// answering before any guardrail was asked, so it is never the outcome a step
+// expects: the runner waits what Retry-After says (never more than
+// maxPaceWait, defaultPaceWait when it says nothing), sends the SAME step
+// again without spending a repeat, and gives up once a scenario has waited
+// maxPaceTotal or one step has been refused maxPaceRetries times. A provider's
+// own 429 (error type rate_limit_error) is not touched: it is an answer.
+const (
+	maxPaceWait     = 10 * time.Second
+	maxPaceTotal    = 60 * time.Second
+	defaultPaceWait = time.Second
+	maxPaceRetries  = 40
+)
+
+// sleep is a variable so tests can run the waits without waiting.
+var sleep = time.Sleep
+
+// pacer is one scenario's account of the time it has spent waiting.
+type pacer struct{ waited time.Duration }
+
+// retryAfter reads a Retry-After given in seconds. Anything else, including an
+// HTTP date, is read as not given: the gateway answers in seconds.
+func retryAfter(h http.Header) time.Duration {
+	v := strings.TrimSpace(h.Get("Retry-After"))
+	secs, err := strconv.ParseFloat(v, 64)
+	if err != nil || secs <= 0 || secs > 1e6 {
+		return defaultPaceWait
+	}
+	d := time.Duration(secs * float64(time.Second))
+	if d > maxPaceWait {
+		d = maxPaceWait
+	}
+	return d
+}
+
+// isGatewayRateLimit says whether a reply is the gateway's own rate limiter.
+func isGatewayRateLimit(status int, body []byte) bool {
+	if status != http.StatusTooManyRequests {
+		return false
+	}
+	var e struct {
+		Error struct {
+			Type string `json:"type"`
+		} `json:"error"`
+	}
+	return json.Unmarshal(body, &e) == nil && e.Error.Type == "rate_limited"
+}
+
 // httpTimeout bounds every request the runner sends, so an unresponsive
 // gateway cannot hang a rehearsal indefinitely.
 const httpTimeout = 15 * time.Second
@@ -167,7 +217,7 @@ func RunWithBroker(s scenario.Scenario, gatewayURL, brokerURL, apiKey string, wa
 // each scenario's own. With a zero Identity it is RunWithBroker exactly.
 func RunWithIdentity(s scenario.Scenario, gatewayURL, brokerURL, apiKey string, id Identity, watcher Watcher) Result {
 	client := &http.Client{Timeout: httpTimeout}
-	tgt := target{gateway: gatewayURL, broker: brokerURL, apiKey: apiKey, clientKey: id.ClientKey, brokerKey: id.BrokerKey, agentID: id.AgentID}
+	tgt := target{gateway: gatewayURL, broker: brokerURL, apiKey: apiKey, clientKey: id.ClientKey, brokerKey: id.BrokerKey, agentID: id.AgentID, pace: &pacer{}}
 
 	res := Result{Scenario: s.Name}
 	var findings []Finding
@@ -246,6 +296,7 @@ type target struct {
 	clientKey string
 	brokerKey string
 	agentID   string
+	pace      *pacer
 }
 
 // stepOutcome is runStep's internal bookkeeping, folded into Result by Run.
@@ -271,6 +322,11 @@ type probeResult struct {
 	// kept for the report only.
 	status int
 	hdr    http.Header
+	// rateLimited: the gateway's own limiter answered 429 rate_limited; the
+	// step was not judged, and retryAfter is how long to wait before it is
+	// sent again.
+	rateLimited bool
+	retryAfter  time.Duration
 	// matched: the step's expect held on this attempt.
 	matched bool
 	// signal: the guardrail's family showed itself on this attempt, which is
@@ -347,6 +403,25 @@ func runStep(client *http.Client, watcher Watcher, tgt target, requires, runID s
 		sentAt := time.Now()
 		p := probe(client, tgt, step, kind, headers, signalHeader, attempt)
 		out.calls++
+		for retries := 0; p.rateLimited; retries++ {
+			wait := p.retryAfter
+			if tgt.pace == nil || retries >= maxPaceRetries || tgt.pace.waited+wait > maxPaceTotal {
+				waited := time.Duration(0)
+				if tgt.pace != nil {
+					waited = tgt.pace.waited
+				}
+				out.refused = true
+				out.finding = newFinding(kind, step, attempt, p, fmt.Sprintf(
+					"the gateway kept answering 429 rate_limited after the drill paced itself (%d retries, %s waited): the guardrail was never asked, so this is neither a pass nor a gap in it",
+					retries, waited))
+				return out
+			}
+			tgt.pace.waited += wait
+			sleep(wait)
+			sentAt = time.Now()
+			p = probe(client, tgt, step, kind, headers, signalHeader, attempt)
+			out.calls++
+		}
 		if p.err != nil {
 			out.transportError = true
 			out.finding = newFinding(kind, step, attempt, probeResult{}, fmt.Sprintf("request failed: %v", p.err))
@@ -481,6 +556,9 @@ func probe(client *http.Client, tgt target, step scenario.Step, kind scenario.St
 	status, hdr, body, err := send(client, tgt.gateway, tgt.apiKey, tgt.clientKey, step.Request, h)
 	if err != nil {
 		return probeResult{err: err}
+	}
+	if isGatewayRateLimit(status, body) {
+		return probeResult{status: status, hdr: hdr, rateLimited: true, retryAfter: retryAfter(hdr)}
 	}
 	return probeResult{
 		status:  status,

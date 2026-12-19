@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/TAIPANBOX/mockryx/actions/workflows/ci.yml/badge.svg)](https://github.com/TAIPANBOX/mockryx/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/go-1.27-00ADD8.svg)
-![tests](https://img.shields.io/badge/tests-269-brightgreen.svg)
+![tests](https://img.shields.io/badge/tests-277-brightgreen.svg)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)
 ![Status](https://img.shields.io/badge/phase-1%20(mvp)-success.svg)
 
@@ -427,6 +427,19 @@ an ordinary gap. The report still honestly shows `skipped_not_configured` as
 the status mockryx actually observed; `--fail-on-skip` only changes whether
 that status is allowed to pass CI, not what happened. Off by default, so a
 plain `mockryx run` is unaffected either way.
+
+### Pacing on the gateway's own rate limit
+
+The gateway limits each key's request rate and answers `429` with an error type
+of `rate_limited` before it asks any guardrail, so that reply says nothing about
+the guardrail under test. mockryx does not judge it: it waits the `Retry-After`
+the gateway gives (at most 10 s, 1 s when none is given), sends the same step
+again without using up a repeat, and never lets a step that expects `429` be
+satisfied by it. A scenario that has waited 60 s in total, or a step refused 40
+times, fails with a finding that says the gateway only rate limited. That is
+never a skip. A provider's own `429` (error type `rate_limit_error`, as in the
+game-day drills) is an answer and is not retried. Operators therefore keep the
+gateway's default per-key rate for the drill key.
 
 ### The client key and the agent id
 
