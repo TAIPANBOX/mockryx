@@ -127,6 +127,15 @@ type Result struct {
 	Metrics         Metrics   `json:"metrics"`
 }
 
+// Pacing on the gateway's own 429 rate_limited (scaffold).
+const (
+	maxPaceWait     = 10 * time.Second
+	maxPaceTotal    = 60 * time.Second
+	defaultPaceWait = time.Second
+)
+
+var sleep = time.Sleep
+
 // httpTimeout bounds every request the runner sends, so an unresponsive
 // gateway cannot hang a rehearsal indefinitely.
 const httpTimeout = 15 * time.Second
