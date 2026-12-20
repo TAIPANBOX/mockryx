@@ -1,5 +1,5 @@
-github.com/TAIPANBOX/agent-stack-go/v2 v2.1.0 h1:zvphG3yO6dkn1qJpAbEe3G7QaVvZE+BnXqX7WnveEz4=
-github.com/TAIPANBOX/agent-stack-go/v2 v2.1.0/go.mod h1:nOJSanhR+O3/1fi8zZaA35RfKZ61G4QbbRn5S96uHgQ=
+github.com/TAIPANBOX/agent-stack-go/v2 v2.1.1 h1:xHnOMe/YlOGospT2BvMfvzbtBYg2AcFL2dkwOr1K+Gs=
+github.com/TAIPANBOX/agent-stack-go/v2 v2.1.1/go.mod h1:nOJSanhR+O3/1fi8zZaA35RfKZ61G4QbbRn5S96uHgQ=
 github.com/gowebpki/jcs v1.0.2 h1:IY0Iv76ThSvocWinl2rphYmGLhMufS3ZD1giKqkI6ps=
 github.com/gowebpki/jcs v1.0.2/go.mod h1:caHbxgiKxrUu6KNItCUKoggR5/ZUSNxVCm9ZxWJXR0U=
 github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 h1:1EYB5IzjZawrrnELUi78f9fPu57HuXjmddZPjrls/28=
